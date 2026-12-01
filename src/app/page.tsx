@@ -372,7 +372,7 @@ export default function Home() {
               </span>
               <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, color: "var(--text-secondary)" }}>
                 <UsersIcon />
-                <span className="font-mono" style={{ fontWeight: 600 }}>100,000+</span> total users
+                <span className="font-mono" style={{ fontWeight: 600 }}>125,000+</span> total users
               </span>
               {visitors !== null && visitors > 0 && (
                 <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, color: "var(--text-secondary)" }}>
@@ -484,7 +484,7 @@ export default function Home() {
         >
           {[
             { value: "17+", label: "Apps Shipped" },
-            { value: "100K+", label: "Total Users" },
+            { value: "125K+", label: "Total Users" },
             { value: "6+", label: "Years Building" },
             { value: "5", label: "Revenue Apps" },
           ].map((stat) => (

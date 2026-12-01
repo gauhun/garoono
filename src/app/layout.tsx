@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Garoono | Indie Apps by Gautam Singh Rathor",
   description:
-    "Gautam builds apps after his 9 to 5. PushPass, XLSheetAI, JapMala, GetUp and DressMirror, used by 100,000+ people, plus free guides on shipping apps",
+    "Gautam builds apps after his 9 to 5. PushPass, XLSheetAI, JapMala, GetUp and DressMirror, used by 125,000+ people, plus free guides on shipping apps",
   keywords: [
     "garoono",
     "Gautam Singh Rathor",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
         url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Garoono: apps Gautam builds after his 9 to 5, 17 apps and 100,000+ users",
+        alt: "Garoono: apps Gautam builds after his 9 to 5, 17 apps and 125,000+ users",
       },
     ],
   },
