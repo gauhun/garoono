@@ -1,5 +1,5 @@
 ---
-title: "12 Testers for 14 Days: Pass Google Play Closed Testing"
+title: "12 Testers for 14 Days: Google Play Closed Testing Requirement"
 description: Google Play makes new personal accounts get 12 testers opted in for 14 straight days before you can go live, here is how to find them and pass first try
 date: 2026-10-22
 keyword: google play 12 testers 14 days requirement
