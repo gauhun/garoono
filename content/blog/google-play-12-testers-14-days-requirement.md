@@ -1,6 +1,6 @@
 ---
-title: "Google Play 12 Testers 14 Days Requirement: How Solo Devs Pass"
-description: New personal Play accounts need 12 testers opted in for 14 days in a row before production, here is the exact rule and a plan that passes first time
+title: "12 Testers for 14 Days: Pass Google Play Closed Testing"
+description: Google Play makes new personal accounts get 12 testers opted in for 14 straight days before you can go live, here is how to find them and pass first try
 date: 2026-10-22
 keyword: google play 12 testers 14 days requirement
 tags: [google play, closed testing, android]
