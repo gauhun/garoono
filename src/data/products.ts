@@ -15,7 +15,7 @@ export const products: Product[] = [
     id: 19,
     name: "Glowmetry",
     description: "AI face score, skin routine and a daily glow up plan",
-    stat: "100+",
+    stat: "1,500+",
     icon: "/logos/glowmetry.png",
     link: "/glowmetry/",
     color: "#6366F1",
