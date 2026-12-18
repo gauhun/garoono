@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { joinWaitlist } from "../lib/access";
-import { COURSE, COURSE_STAGE, KIT_PRICE, KITS } from "../data/offers";
+import { CALL, COURSE, COURSE_STAGE, KIT_PRICE, KITS } from "../data/offers";
 
 function WaitlistForm() {
   const [email, setEmail] = useState("");
@@ -89,6 +89,15 @@ export default function Products() {
       </section>
 
       <div className="offer-grid">
+        <section className="offer-card">
+          <h2 className="offer-title">1:1 call</h2>
+          <p className="offer-line">About your app, launch or growth</p>
+          <p className="offer-price">{CALL.price}</p>
+          <Link href="/call/" className="btn-primary">
+            Book a call
+          </Link>
+        </section>
+
         <section className="offer-card">
           <h2 className="offer-title">Docs lifetime pass</h2>
           <p className="offer-line">Every paid doc, now and later</p>
