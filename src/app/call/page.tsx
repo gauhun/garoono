@@ -1,41 +1,29 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { CALL, HELP_CALL } from "../../data/offers";
+import CallBooking from "../../components/CallBooking";
 
 export const metadata: Metadata = {
-  title: "Book a call · Gautam",
-  description: "Book a 1:1 call about your app, launch or growth",
+  title: "Book a call · Gautam | 30 minutes, ₹399",
+  description:
+    "Book a 30 minute call with Gautam about your app, launch, store listing or anything else. Tue, Thu, Sat, Sun 2 to 10 PM, Mon, Wed, Fri 8 to 10:30 PM IST.",
+  alternates: { canonical: "/call/" },
+  // Page-level openGraph replaces the layout's whole block, so it repeats siteName and type
+  openGraph: {
+    title: "Book a 1:1 call with Gautam | ₹399, 30 min",
+    description: "30 minutes on Google Meet about your idea, launch, store listing or anything stuck",
+    url: "https://garoono.in/call/",
+    siteName: "Garoono",
+    type: "website",
+    images: [{ url: "/og-call.jpg", width: 1200, height: 630, alt: "Book a 30 minute call with Gautam for ₹399" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    site: "@xgaroono",
+    title: "Book a 1:1 call with Gautam | ₹399, 30 min",
+    description: "30 minutes on Google Meet about your idea, launch, store listing or anything stuck",
+    images: ["/og-call.jpg"],
+  },
 };
 
-// Payments run through Razorpay Payment Pages (INR). Pay, then I email to schedule.
-const CALL_PAGES = [
-  { title: "1:1 call", price: CALL.price, url: "https://rzp.io/rzp/8r45Uwd" },
-  { title: HELP_CALL.title, price: HELP_CALL.price, url: "https://rzp.io/rzp/sl2B81rm" },
-];
-
 export default function CallPage() {
-  return (
-    <div className="docs-page call-page">
-      <Link href="/products/" className="docs-back">
-        ← Products
-      </Link>
-      <h1 className="font-serif docs-title">Book a call</h1>
-      <p className="call-meta">
-        Pay below and I&apos;ll email you to lock a time and send a Google Meet link
-      </p>
-      <div className="call-kinds">
-        {CALL_PAGES.map((c) => (
-          <a
-            key={c.url}
-            href={c.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="call-kind"
-          >
-            {c.title} <span>{c.price}</span>
-          </a>
-        ))}
-      </div>
-    </div>
-  );
+  return <CallBooking />;
 }

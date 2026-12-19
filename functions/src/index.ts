@@ -12,6 +12,7 @@ import { busyIntervals, createCallEvent, type CalendarCreds } from "./lib/calend
 import { canClaim, firstName, isQualifyingPayment, normalizeEmail, PAYMENT_ID_RE, revocationFor, SLUG_RE, type DodoPayment } from "./lib/payments.js";
 import { bookingDecision, EMAIL_RE, generateSlots, HOLD_MS, isTaken, SLOT_MS, type SlotDoc } from "./lib/slots.js";
 import { verifyWebhook } from "./lib/webhook.js";
+import { createPaymentLink, isTestKey, refundPayment, verifyRazorpay, type RazorpayCreds } from "./lib/razorpay.js";
 
 initializeApp();
 // Least-privilege runtime identity: Firestore, Auth lookups, read on the paid-docs bucket, and URL signing
@@ -21,20 +22,18 @@ setGlobalOptions({
   serviceAccount: "garoono-functions@baseproject-25dbe.iam.gserviceaccount.com",
 });
 
-// Live keys. The test-mode pair (DODO_API_KEY / DODO_WEBHOOK_SECRET) stays in Secret Manager for testing
+// Dodo backs the lifetime docs pass only; paid calls run on Razorpay
 const DODO_API_KEY = defineSecret("DODO_API_KEY_LIVE");
 const DODO_WEBHOOK_SECRET = defineSecret("DODO_WEBHOOK_SECRET_LIVE");
 const DODO_API_BASE = defineString("DODO_API_BASE");
 const DODO_PRODUCT_ID = defineString("DODO_PRODUCT_ID");
 const PAID_DOCS_BUCKET = defineString("PAID_DOCS_BUCKET");
-const DODO_CALL_PRODUCT_ID = defineString("DODO_CALL_PRODUCT_ID");
-// Calls can run on the Dodo test pair (DODO_CALL_MODE=test) while the docs pass stays live
-const DODO_API_KEY_TEST = defineSecret("DODO_API_KEY");
-const DODO_WEBHOOK_SECRET_TEST = defineSecret("DODO_WEBHOOK_SECRET");
-const DODO_CALL_MODE = defineString("DODO_CALL_MODE", { default: "live" });
-const DODO_CALL_PRODUCT_ID_TEST = defineString("DODO_CALL_PRODUCT_ID_TEST", { default: "" });
-const DODO_HELP_PRODUCT_ID = defineString("DODO_HELP_PRODUCT_ID", { default: "" });
+// Razorpay backs paid calls. Set test keys first, swap to live before launch
+const RAZORPAY_KEY_ID = defineSecret("RAZORPAY_KEY_ID");
+const RAZORPAY_KEY_SECRET = defineSecret("RAZORPAY_KEY_SECRET");
+const RAZORPAY_WEBHOOK_SECRET = defineSecret("RAZORPAY_WEBHOOK_SECRET");
 const CALL_NOTIFY_EMAIL = defineString("CALL_NOTIFY_EMAIL", { default: "" });
+const rzCreds = (): RazorpayCreds => ({ keyId: RAZORPAY_KEY_ID.value(), keySecret: RAZORPAY_KEY_SECRET.value() });
 // OAuth refresh token for garoonotech@gmail.com (scripts/calendar-token.mjs)
 const GOOGLE_CAL_CLIENT_ID = defineSecret("GOOGLE_CAL_CLIENT_ID");
 const GOOGLE_CAL_CLIENT_SECRET = defineSecret("GOOGLE_CAL_CLIENT_SECRET");
@@ -52,8 +51,6 @@ const proCount = db.collection("publicStats").doc("pro");
 
 type Dodo = { base: string; key: string };
 const liveDodo = (): Dodo => ({ base: DODO_API_BASE.value(), key: DODO_API_KEY.value() });
-const TEST_DODO_BASE = "https://test.dodopayments.com";
-const testDodo = (): Dodo => ({ base: TEST_DODO_BASE, key: DODO_API_KEY_TEST.value() });
 
 async function fetchPayment(paymentId: string, dodo = liveDodo()): Promise<DodoPayment | null> {
   const res = await fetch(`${dodo.base}/payments/${encodeURIComponent(paymentId)}`, {
@@ -160,31 +157,19 @@ const calCreds = (): CalendarCreds => ({
   refreshToken: GOOGLE_CAL_REFRESH_TOKEN.value(),
 });
 
-async function refundPayment(paymentId: string, reason: string, dodo: Dodo) {
-  const res = await fetch(`${dodo.base}/refunds`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${dodo.key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ payment_id: paymentId, reason }),
-  });
-  if (!res.ok) throw new Error(`Dodo refund ${res.status}`);
-}
-
-// Runs on every payment.succeeded for the call product; safe to repeat on webhook retries
-async function bookCall(payment: DodoPayment, dodo: Dodo) {
-  const paymentId = payment.payment_id;
-  const slotId = payment.metadata?.slot;
-  const holdId = payment.metadata?.hold;
+// Runs on every paid call; safe to repeat on webhook retries. slot/hold come from the Razorpay payment-link notes.
+async function bookCall(paymentId: string, slotId: string | undefined, holdId: string | undefined, rz: RazorpayCreds) {
   const bookingRef = callBookings.doc(paymentId);
 
   const decision = await db.runTransaction(async (tx) => {
     const booking = (await tx.get(bookingRef)).data();
     if (booking?.status === "refunded") return "done";
-    if (typeof slotId !== "string" || typeof holdId !== "string" || !slotId) {
+    if (!slotId || !holdId) {
       tx.set(bookingRef, { status: "refunding", createdAt: FieldValue.serverTimestamp() }, { merge: true });
       return "refund";
     }
     const slotRef = callSlots.doc(slotId);
-    const slot = (await tx.get(slotRef)).data() as (SlotDoc & { name?: string; email?: string; topic?: string }) | undefined;
+    const slot = (await tx.get(slotRef)).data() as (SlotDoc & { name?: string; email?: string; topic?: string; kind?: string }) | undefined;
     const d = bookingDecision(slot, holdId, paymentId);
     if (d === "book") {
       tx.update(slotRef, { status: "booked", paymentId });
@@ -194,10 +179,10 @@ async function bookCall(payment: DodoPayment, dodo: Dodo) {
         name: slot?.name ?? "",
         email: slot?.email ?? "",
         topic: slot?.topic ?? "",
-        // From the product paid for, so a swapped checkout link can't buy a ₹399 call at the ₹199 price
-        kind: payment.product_cart?.some((p) => p.product_id === DODO_HELP_PRODUCT_ID.value()) ? "help" : "call",
-        // Test-mode bookings stay out of the public list on /call
-        test: dodo.base === TEST_DODO_BASE,
+        // From the held slot, set when the buyer picked it
+        kind: slot?.kind === "help" ? "help" : "call",
+        // Test-key bookings stay out of the public list on /call
+        test: isTestKey(rz.keyId),
         createdAt: FieldValue.serverTimestamp(),
       });
     } else if (d === "refund") {
@@ -208,7 +193,7 @@ async function bookCall(payment: DodoPayment, dodo: Dodo) {
 
   if (decision === "refund") {
     logger.warn("Call slot lost, refunding", { paymentId, slotId });
-    await refundPayment(paymentId, "The call slot you picked was taken before your payment arrived", dodo);
+    await refundPayment(rz, paymentId, "The call slot you picked was taken before your payment arrived");
     await bookingRef.update({ status: "refunded", updatedAt: FieldValue.serverTimestamp() });
     return;
   }
@@ -234,7 +219,7 @@ async function bookCall(payment: DodoPayment, dodo: Dodo) {
 
 // ─── Webhook ─────────────────────────────────────────────────────────────────
 
-export const dodoWebhook = onRequest({ secrets: [DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_API_KEY_TEST, DODO_WEBHOOK_SECRET_TEST, ...CAL_SECRETS] }, async (req, res) => {
+export const dodoWebhook = onRequest({ secrets: [DODO_API_KEY, DODO_WEBHOOK_SECRET] }, async (req, res) => {
   if (req.method !== "POST") {
     res.status(405).end();
     return;
@@ -243,9 +228,7 @@ export const dodoWebhook = onRequest({ secrets: [DODO_API_KEY, DODO_WEBHOOK_SECR
   const headers = { id: req.header("webhook-id"), timestamp: req.header("webhook-timestamp"), signature: req.header("webhook-signature") };
   const body = req.rawBody.toString("utf8");
   const nowSec = Math.floor(Date.now() / 1000);
-  const live = verifyWebhook(headers, body, DODO_WEBHOOK_SECRET.value(), nowSec);
-  const test = !live && verifyWebhook(headers, body, DODO_WEBHOOK_SECRET_TEST.value(), nowSec);
-  if (!live && !test) {
+  if (!verifyWebhook(headers, body, DODO_WEBHOOK_SECRET.value(), nowSec)) {
     logger.warn("Rejected webhook with bad signature");
     res.status(401).end();
     return;
@@ -255,20 +238,8 @@ export const dodoWebhook = onRequest({ secrets: [DODO_API_KEY, DODO_WEBHOOK_SECR
   const paymentId = event.data?.payment_id;
 
   try {
-    if (test) {
-      // Test payments only book calls, and only while calls are in test mode; they never open the docs pass
-      const testing = DODO_CALL_MODE.value() === "test";
-      const fetched = testing && event.type === "payment.succeeded" && paymentId ? await fetchPayment(paymentId, testDodo()) : null;
-      if (fetched && isQualifyingPayment(fetched, DODO_CALL_PRODUCT_ID_TEST.value())) await bookCall(fetched, testDodo());
-    } else if (event.type === "payment.succeeded" && paymentId) {
-      const fetched = await fetchPayment(paymentId);
-      const help = DODO_HELP_PRODUCT_ID.value();
-      if (fetched && (isQualifyingPayment(fetched, DODO_CALL_PRODUCT_ID.value()) || (help && isQualifyingPayment(fetched, help)))) {
-        await bookCall(fetched, liveDodo());
-        res.status(200).json({ received: true });
-        return;
-      }
-      const payment = await recordVerifiedPayment(paymentId, fetched);
+    if (event.type === "payment.succeeded" && paymentId) {
+      const payment = await recordVerifiedPayment(paymentId);
       const owner = payment && (await findOwner(payment));
       if (payment && owner && (await claim(payment.payment_id, owner, normalizeEmail(payment.customer?.email ?? "")))) {
         await syncWall(owner);
@@ -281,6 +252,36 @@ export const dodoWebhook = onRequest({ secrets: [DODO_API_KEY, DODO_WEBHOOK_SECR
   } catch (e) {
     logger.error("Webhook handling failed", { type: event.type, paymentId, error: String(e) });
     res.status(500).end(); // Dodo retries
+  }
+});
+
+// Paid calls: Razorpay fires payment_link.paid when a held slot is paid for
+export const razorpayWebhook = onRequest({ secrets: [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, ...CAL_SECRETS] }, async (req, res) => {
+  if (req.method !== "POST") {
+    res.status(405).end();
+    return;
+  }
+  const body = req.rawBody.toString("utf8");
+  if (!verifyRazorpay(body, req.header("x-razorpay-signature"), RAZORPAY_WEBHOOK_SECRET.value())) {
+    logger.warn("Rejected Razorpay webhook with bad signature");
+    res.status(401).end();
+    return;
+  }
+
+  const event = req.body as {
+    event?: string;
+    payload?: { payment?: { entity?: { id?: string } }; payment_link?: { entity?: { notes?: Record<string, string> } } };
+  };
+  try {
+    if (event.event === "payment_link.paid") {
+      const paymentId = event.payload?.payment?.entity?.id;
+      const notes = event.payload?.payment_link?.entity?.notes;
+      if (paymentId) await bookCall(paymentId, notes?.slot, notes?.hold, rzCreds());
+    }
+    res.status(200).json({ received: true });
+  } catch (e) {
+    logger.error("Razorpay webhook failed", { event: event.event, error: String(e) });
+    res.status(500).end(); // Razorpay retries
   }
 });
 
@@ -392,7 +393,7 @@ export const getCallSlots = onCall({ secrets: CAL_SECRETS }, async () => {
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 // shortcut: no sign-in, so fake emails could hold every slot for 15 min; add App Check if that happens
-export const holdCallSlot = onCall({ secrets: CAL_SECRETS }, async (req) => {
+export const holdCallSlot = onCall({ secrets: [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, ...CAL_SECRETS] }, async (req) => {
   const d = (req.data ?? {}) as Record<string, unknown>;
   const slot = clean(d.slot, 40);
   const name = clean(d.name, 80);
@@ -417,20 +418,10 @@ export const holdCallSlot = onCall({ secrets: CAL_SECRETS }, async (req) => {
     tx.set(ref, { status: "held", holdId, holdUntil: now + HOLD_MS, name, email, topic, kind });
   });
 
-  const test = DODO_CALL_MODE.value() === "test";
-  const host = test ? "https://test.checkout.dodopayments.com" : "https://checkout.dodopayments.com";
-  // Test mode has one product for both kinds
-  const product = test ? DODO_CALL_PRODUCT_ID_TEST.value() : kind === "help" ? DODO_HELP_PRODUCT_ID.value() : DODO_CALL_PRODUCT_ID.value();
-  if (!product) throw new HttpsError("unavailable", "This call can't be booked yet. Try again later.");
-  const query = new URLSearchParams({
-    quantity: "1",
-    redirect_url: "https://garoono.in/call/",
-    email,
-    fullName: name,
-    metadata_slot: slot,
-    metadata_hold: holdId,
-  });
-  return { url: `${host}/buy/${product}?${query}`, holdUntil: now + HOLD_MS };
+  // paise; shortcut: mirrors ₹399/₹199 in src/data/offers.ts, change both together
+  const amount = kind === "help" ? 19900 : 39900;
+  const url = await createPaymentLink(rzCreds(), { amount, kind, slot, holdId, name, email });
+  return { url, holdUntil: now + HOLD_MS };
 });
 
 // ─── Course waitlist ─────────────────────────────────────────────────────────

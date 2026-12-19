@@ -39,12 +39,13 @@ export default function CallBooking() {
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<Return>(null);
 
-  // Dodo sends buyers back to /call/?payment_id=…&status=…
+  // Razorpay sends buyers back to /call/?razorpay_payment_link_status=paid&…
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("type") === "help") setKind("help");
-    if (params.get("payment_id")) {
-      setReturned(params.get("status") === "succeeded" ? "paid" : "failed");
+    const status = params.get("razorpay_payment_link_status");
+    if (status) {
+      setReturned(status === "paid" ? "paid" : "failed");
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
