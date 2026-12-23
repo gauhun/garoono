@@ -97,7 +97,7 @@ export default function CallBooking() {
         {(
           [
             ["call", "1:1 call", CALL.price],
-            ["help", HELP_CALL.title, HELP_CALL.price],
+            // ["help", HELP_CALL.title, HELP_CALL.price], // hidden for now, keep code
           ] as const
         ).map(([k, title, price]) => (
           <button
