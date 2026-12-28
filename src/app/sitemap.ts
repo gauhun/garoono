@@ -20,6 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // Glowmetry's own site (useglowmetry.com) replaced its inbuilt page, which now redirects
     ...appPages.filter((p) => p.slug !== "glowmetry").map((p) => ({ url: `${base}${appPath(p)}`, lastModified: today, changeFrequency: "monthly" as const, priority: 0.8 })),
     ...["privacy", "terms"].map((p) => ({ url: `${base}/nini/${p}/`, lastModified: "2026-12-28", changeFrequency: "yearly" as const, priority: 0.2 })),
+    ...["privacy", "terms"].map((p) => ({ url: `${base}/skybumps/${p}/`, lastModified: "2026-12-28", changeFrequency: "yearly" as const, priority: 0.2 })),
     { url: `${base}/privacy/`, lastModified: today, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/terms/`, lastModified: today, changeFrequency: "yearly", priority: 0.2 },
   ];
