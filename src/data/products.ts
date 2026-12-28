@@ -18,7 +18,7 @@ export const products: Product[] = [
     stat: "1,500+",
     icon: "/logos/glowmetry.png",
     link: "https://useglowmetry.com",
-    color: "#6366F1",
+    color: "#F27347",
   },
   {
     id: 13,

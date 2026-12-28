@@ -14,7 +14,7 @@ mkdirSync(outDir, { recursive: true });
 const html = await (await fetch(`https://play.google.com/store/apps/details?id=${pkg}&hl=en_IN`)).text();
 const bases = [
   ...new Set(
-    [...html.matchAll(/(https:\/\/play-lh\.googleusercontent\.com\/[A-Za-z0-9_-]+)=w\d+-h\d+[^"]*"[^>]*alt="Screenshot image"/g)].map((m) => m[1]),
+    [...html.matchAll(/<img[^>]+src="(https:\/\/play-lh\.googleusercontent\.com\/[^"=]+)=[^"]*"[^>]*alt="Screenshot \d+ of/g)].map((m) => m[1]),
   ),
 ].slice(0, max);
 
