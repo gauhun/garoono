@@ -15,6 +15,20 @@ export type SharedDoc = {
 
 export const docs: SharedDoc[] = [
   {
+    slug: "price-your-app-per-country",
+    title: "Price Your App Per Country",
+    blurb: "Why one price everywhere loses money, a country price list to start from, and how to set it on Play Console and App Store Connect",
+    free: true,
+    addedOn: "2026-12-28",
+  },
+  {
+    slug: "app-ideas-from-comments",
+    title: "Find Your Next App Idea in 30 Minutes",
+    blurb: "Three free places that show what people already want: reel comments, ads that keep running, and 1 star reviews",
+    free: true,
+    addedOn: "2026-12-28",
+  },
+  {
     slug: "meta-muse-explained",
     title: "Meta Muse, Explained",
     blurb: "Meta's new AI agent that does the work for you. What it is, how to set it up, and how founders, freelancers and students get their money's worth.",
