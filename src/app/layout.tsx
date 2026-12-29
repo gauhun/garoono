@@ -96,6 +96,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased" suppressHydrationWarning>
         {children}
+        <script src="/site.js?v=1" defer />
       </body>
     </html>
   );
