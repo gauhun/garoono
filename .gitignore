@@ -37,3 +37,6 @@ next-env.d.ts
 # paid PDFs before upload (never commit)
 /private-docs/
 og-src/og.png
+
+# private local context, not for the repo
+.claude/CLAUDE.md
