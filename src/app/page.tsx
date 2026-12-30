@@ -447,7 +447,7 @@ export default function Home() {
           {/* <a href="https://github.com/gauhun" target="_blank" rel="noopener noreferrer" className="social-icon" aria-label="GitHub" id="social-github">
             <GitHubIcon />
           </a> */}
-          <a href="https://instagram.com/garoonoo" target="_blank" rel="noopener noreferrer" className="social-icon" aria-label="Instagram" id="social-instagram">
+          <a href="https://instagram.com/garoono" target="_blank" rel="noopener noreferrer" className="social-icon" aria-label="Instagram" id="social-instagram">
             <InstagramIcon />
           </a>
         </div>

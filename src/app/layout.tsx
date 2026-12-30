@@ -53,7 +53,7 @@ export const metadata: Metadata = {
 };
 
 const SOCIALS = [
-  "https://instagram.com/garoonoo",
+  "https://instagram.com/garoono",
   "https://www.linkedin.com/in/gauhun/",
   "https://medium.com/@garoono",
   "https://twitter.com/xgaroono",
